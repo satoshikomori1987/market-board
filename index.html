@@ -15,7 +15,7 @@ h1{font-size:18px;margin:0;margin-inline-end:auto}
 button{font:inherit;font-size:14px;min-width:44px;height:44px;padding:0 7px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink)}
 button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
 main{max-width:1500px;margin:auto;padding:4px 12px 32px}
-#hint{margin:10px 0 0;font-size:13px;color:var(--sub)}
+#hint,#note{margin:10px 0 0;font-size:13px;color:var(--sub)}
 h2{font-size:16px;margin:18px 0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
 .card{border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -37,14 +37,31 @@ button.main{background:var(--on);border-color:var(--on);color:#fff}
 #editor label{display:block;margin-top:18px;font-weight:600;font-size:14px}
 #editor input{width:100%;height:44px;margin-top:6px;padding:0 10px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 #ask{border:2px solid var(--on);border-radius:10px;padding:12px;margin-top:12px}
+#mode{display:flex;gap:4px}
+#since{margin-top:12px;font-size:14px}#since div{display:flex;gap:8px;margin-top:6px;max-width:420px}
+#since input{flex:1;height:44px;padding:0 10px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#since button{padding:0 14px}
+.tell{margin:0;padding:0 10px 8px;font-size:13px}
+.ratio .pick span::before{display:none}
+.ratio .pick span{flex-basis:64px}
+.foot{display:flex;gap:8px;padding:10px}.foot button{padding:0 14px}
+#compare .grid{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));margin-top:12px}
+#compare iframe{height:360px}
+.picks{padding:8px 10px;display:grid;gap:6px}
+.pick{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.pick span{flex:0 0 92px;white-space:nowrap}
+.pick span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-inline-end:6px;vertical-align:middle;background:linear-gradient(90deg,#089981 50%,#f23645 50%)}
+.pick:nth-child(2) span::before{background:#2979f2}
+.pick:nth-child(3) span::before{background:#ff3d00}
+select{flex:1;height:44px;padding:0 8px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
 #msg{min-height:1.5em}
 footer{color:var(--sub);font-size:13px;margin-top:24px}
 </style>
 </head>
 <body>
-<header><h1>マーケット1画面</h1><div id="range" role="group" aria-label="表示の切り替え"></div><button id="edit" type="button">並べ替え</button></header>
+<header><h1>マーケット1画面</h1><div id="mode" role="group" aria-label="画面の切り替え"><button id="toList" type="button">一覧</button><button id="toCompare" type="button">比較</button><button id="toRatio" type="button">比率</button></div><div id="range" role="group" aria-label="表示の切り替え"></div><button id="edit" type="button">並べ替え</button></header>
 <main>
-<div id="ask" hidden>このURLの並び順を、この端末で使いますか？今の並び順は置き換わります。<div class="acts"><button class="main" id="askYes" type="button">使う</button><button id="askNo" type="button">使わない</button></div></div>
+<div id="ask" hidden>このURLの並び順を、この端末で使いますか？今の並び順と、比較・比率の組み合わせは置き換わります。<div class="acts"><button class="main" id="askYes" type="button">使う</button><button id="askNo" type="button">使わない</button></div></div>
 <section id="editor" hidden>
 <p>「☆」を押すと「注目」に移り、違うグループの銘柄も隣に並べられます。「↑」「↓」で順番を変え、「表示中」を押すと非表示になります。最後に「完了」を押してください。</p>
 <div class="acts"><button class="main" id="done" type="button">完了</button><button id="cancel" type="button">やめる</button><button id="reset" type="button">最初の状態に戻す</button></div>
@@ -56,6 +73,7 @@ footer{color:var(--sub);font-size:13px;margin-top:24px}
 <p id="msg" role="status"></p>
 </section>
 <div id="view"><p id="hint"></p><div id="board"></div></div>
+<div id="compare" hidden><div id="since" hidden><label for="from">開始日時（日本時間）</label><div><input id="from" type="datetime-local"><button class="main" id="apply" type="button">表示</button></div></div><p id="note" role="status"></p><div id="sets" class="grid"></div><div class="acts"><button id="add" type="button">＋ 比較を追加</button></div></div>
 <footer>銘柄名を押すとTradingViewの詳しいチャートが開きます。株価指数、金、銀、WTI、ドルインデックスは主にCFD業者の価格で、IG証券の価格とは少し異なります。TOPIXは先物の遅延価格です。発注前にIG証券の価格を確認してください。チャート提供：<a href="https://jp.tradingview.com/" style="color:inherit">TradingView</a></footer></main>
 <script>
 {
@@ -120,6 +138,101 @@ function keep(next) {
   try { localStorage.setItem("layout", encode(layout)); return true; } catch { return false; }
 }
 let draft = null;
+// 比較は [ローソク足, 青い線, 赤い線]（空文字は「なし」）、比率は [分子, 分母] です。
+const SPANS = [["1","1か月",31,"240"],["3","3か月",92,"D"],["6","6か月",183,"D"],["12","1年",365,"W"],["36","3年",1096,"W"],["from","日時指定"]];
+const ALL = GROUPS.flatMap(g => g[2]), byKey = k => ALL.find(x => key(x[1]) === k), full = k => byKey(k)[1], MAX = 8;
+const KINDS = {
+  compare:{param:"cmp", size:3, need:1, start:[["JP225","USDJPY","XAUUSD"],["SPXUSD","NAS100","JP225"]], extra:["SPXUSD","NAS100",""], words:["ローソク足","青い線","赤い線"]},
+  ratio:{param:"rat", size:2, need:2, start:[["NAS100","SPXUSD"],["JP225","SPXUSD"],["XAUUSD","XAGUSD"]], extra:["GER40","SPXUSD"], words:["分子","÷ 分母"]}
+};
+const encodeSets = list => list.map(t => t.join(".")).join("~");
+const decodeSets = (code, {size, need}) => String(code).split("~").map(t => t.split(".")).filter(t => t.slice(0, need).filter(byKey).length === need)
+  .map(t => Array.from({length:size}, (_, i) => byKey(t[i]) ? t[i] : "")).slice(0, MAX);
+const setsFromUrl = text => {
+  const found = {};
+  for (const [name, kind] of Object.entries(KINDS)) {
+    const m = String(text).match(new RegExp("&" + kind.param + "=([^\\s&]+)"));
+    try { const c = m ? decodeSets(decodeURIComponent(m[1]), kind) : []; if (c.length) found[name] = c; } catch {}
+  }
+  return found;
+};
+const store = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
+const recall = name => { try { return localStorage.getItem(name) || ""; } catch { return ""; } };
+let sets = {}, span = "3", mode = "list", draftSets = null, from = "";
+for (const [name, kind] of Object.entries(KINDS)) { const c = decodeSets(recall(name), kind); sets[name] = c.length ? c : kind.start.map(t => [...t]); }
+if (SPANS.some(x => x[0] === recall("span"))) span = recall("span");
+if (KINDS[recall("mode")]) mode = recall("mode");
+const saveSets = () => { for (const name in KINDS) store(name, encodeSets(sets[name])); };
+const tokyo = text => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(text) ? Date.parse(text.slice(0, 16) + ":00+09:00") / 1000 : NaN;
+const localText = sec => new Date((sec + 9 * 3600) * 1000).toISOString().slice(0, 16);
+if (tokyo(recall("from")) < Date.now() / 1000 - 3600) from = recall("from");
+// 表示する期間と足の種類。日時指定では、期間が短いほど細かい足にして起点のずれを減らします。
+function period(ratio) {
+  const to = Math.floor(Date.now() / 1000), preset = SPANS.find(x => x[0] === span);
+  let start, interval;
+  if (span === "from") {
+    start = tokyo(from);
+    const days = (to - start) / 86400;
+    interval = [[3,"15"],[7,"30"],[14,"60"],[28,"120"],[60,"240"],[250,"D"],[1830,"W"],[Infinity,"M"]].find(x => days <= x[0])[1];
+  } else { start = Math.floor(to / 86400) * 86400 - preset[2] * 86400; interval = preset[3]; }
+  // 比率は日足より短い足では正しく表示されません。
+  if (ratio && !/[DWM]/.test(interval)) interval = "D";
+  return {interval, range:{from:start, to}};
+}
+function overlay(name, [a, b, c]) {
+  const ratio = name === "ratio";
+  const config = {symbol:ratio ? full(a) + "/" + full(b) : full(a), ...period(ratio), timezone:"Asia/Tokyo", theme:dark.matches ? "dark" : "light", style:ratio ? "2" : "1", width:"100%", height:"100%", autosize:true, hide_top_toolbar:true, hide_side_toolbar:true, hide_legend:true, hide_volume:true, allow_symbol_change:false, save_image:false};
+  // 比率では「分母÷分母」（常に1）を重ね、0%の基準線にします。
+  if (ratio) config.compareSymbols = [{symbol:full(b) + "/" + full(b), position:"SameScale"}];
+  else {
+    if (b) config.compareSymbols = [{symbol:full(b), position:"SameScale"}];
+    if (c) config.studies = [{id:"Compare@tv-basicstudies", inputs:{symbol:full(c)}}];
+  }
+  return "https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=ja#" + encodeURIComponent(JSON.stringify(config));
+}
+function setCard(name, set) {
+  const kind = KINDS[name], ratio = name === "ratio", list = sets[name];
+  const card = el("div"), picks = el("div"), tell = el("p"), foot = el("div"), del = el("button", "削除");
+  card.className = "card " + name; picks.className = "picks"; tell.className = "tell"; foot.className = "foot"; del.type = "button";
+  let frame = el("iframe");
+  const selects = kind.words.map((word, i) => {
+    const line = el("label"), pick = el("select"); line.className = "pick";
+    if (i >= kind.need) pick.append(new Option("なし", ""));
+    for (const x of ALL) pick.append(new Option(x[0], key(x[1])));
+    pick.onchange = () => {
+      if (ratio && set[1 - i] === pick.value) set[1 - i] = set[i];
+      set[i] = pick.value; saveSets(); refresh();
+    };
+    line.append(el("span", word), pick); picks.append(line);
+    return pick;
+  });
+  const refresh = () => {
+    const names = set.map(k => k && byKey(k)[0]), next = el("iframe");
+    selects.forEach((pick, i) => { pick.value = set[i]; });
+    if (ratio) tell.textContent = "上がる＝" + names[0] + "が優位、下がる＝" + names[1] + "が優位";
+    next.loading = "lazy"; next.title = ratio ? names.join("÷") + "の比率チャート" : names.filter(Boolean).join("、") + "の比較チャート";
+    next.src = overlay(name, set); frame.replaceWith(next); frame = next;
+  };
+  if (ratio) { const swap = el("button", "上下を入れ替え"); swap.type = "button"; swap.onclick = () => { set.reverse(); saveSets(); refresh(); }; foot.append(swap); }
+  del.setAttribute("aria-label", "このチャートを削除"); del.hidden = list.length < 2; foot.append(del);
+  del.onclick = () => { list.splice(list.indexOf(set), 1); saveSets(); drawSets(); };
+  card.append(picks, ...(ratio ? [tell] : []), frame, foot); refresh();
+  return card;
+}
+function drawSets() {
+  $("sets").replaceChildren(...sets[mode].map(t => setCard(mode, t)));
+  $("add").hidden = sets[mode].length >= MAX;
+}
+$("add").onclick = () => { sets[mode].push([...KINDS[mode].extra]); saveSets(); drawSets(); $("sets").lastChild.scrollIntoView({block:"start"}); scrollBy(0, -150); };
+$("apply").onclick = () => {
+  const value = $("from").value, start = tokyo(value), now = Date.now() / 1000;
+  if (!(start > 0)) $("note").textContent = "開始日時を選んでください。";
+  else if (start > now - 3600) $("note").textContent = "1時間以上前の日時を選んでください。";
+  else { from = value; store("from", from); draw(); }
+};
+$("toRatio").onclick = () => { mode = "ratio"; store("mode", mode); draw(); };
+$("toList").onclick = () => { mode = "list"; store("mode", mode); draw(); };
+$("toCompare").onclick = () => { mode = "compare"; store("mode", mode); draw(); };
 const move = (list, i, step) => { const [x] = list.splice(i, 1); list.splice(i + step, 0, x); };
 function rows() {
   const out = [];
@@ -157,19 +270,19 @@ function rows() {
     });
   });
   $("rows").replaceChildren(...out);
-  $("code").value = location.href.split("#")[0] + "#set=" + encodeURIComponent(encode(draft));
+  $("code").value = location.href.split("#")[0] + "#set=" + encodeURIComponent(encode(draft)) + Object.entries(KINDS).map(([n, k]) => "&" + k.param + "=" + encodeURIComponent(encodeSets(draftSets[n]))).join("");
 }
 function edit(on) {
-  $("editor").hidden = !on; $("view").hidden = on; bar.hidden = on; $("edit").hidden = on;
+  $("editor").hidden = !on; $("view").hidden = on; bar.hidden = on; $("edit").hidden = on; $("mode").hidden = on;
   $("msg").textContent = ""; $("paste").value = "";
-  if (on) { draft = decode(encode(layout)); rows(); } else { draft = null; draw(); }
+  if (on) { draft = decode(encode(layout)); draftSets = sets; rows(); } else { draft = null; draw(); }
   scrollTo(0, 0);
 }
 $("edit").onclick = () => { $("ask").hidden = true; edit(true); };
 $("cancel").onclick = () => edit(false);
 $("reset").onclick = () => { draft = fresh(); rows(); $("msg").textContent = "最初の状態にしました。「完了」を押すと保存されます。"; };
 $("done").onclick = () => {
-  const saved = keep(draft); edit(false);
+  const saved = keep(draft); sets = draftSets; saveSets(); edit(false);
   if (!saved) $("hint").textContent = "この端末には保存できませんでした。ページを閉じると元の並びに戻ります。";
 };
 $("copy").onclick = async () => {
@@ -178,27 +291,42 @@ $("copy").onclick = async () => {
 };
 $("load").onclick = () => {
   const next = fromUrl($("paste").value);
-  if (next) { draft = next; rows(); $("msg").textContent = "読み込みました。「完了」を押すと保存されます。"; }
+  if (next) { draft = next; draftSets = {...draftSets, ...setsFromUrl($("paste").value)}; rows(); $("msg").textContent = "読み込みました。「完了」を押すと保存されます。"; }
   else $("msg").textContent = "設定URLとして読み取れませんでした。URL全体を貼り付けてください。";
 };
 function offer() {
-  const next = fromUrl(location.hash);
+  const next = fromUrl(location.hash), nextSets = setsFromUrl(location.hash);
   if (!next) return;
   const close = () => { $("ask").hidden = true; history.replaceState(null, "", location.pathname + location.search); };
-  $("askYes").onclick = () => { keep(next); close(); edit(false); };
+  $("askYes").onclick = () => { keep(next); sets = {...sets, ...nextSets}; saveSets(); close(); edit(false); };
   $("askNo").onclick = close;
   $("ask").hidden = false; scrollTo(0, 0);
 }
 addEventListener("hashchange", offer);
+const choices = (list, current, pick) => bar.replaceChildren(...list.map(([id, label]) => {
+  const b = el("button", label);
+  b.type = "button"; b.setAttribute("aria-pressed", id === current); b.onclick = () => { pick(id); draw(); };
+  return b;
+}));
 function draw() {
+  const comparing = mode !== "list";
+  $("view").hidden = comparing; $("compare").hidden = !comparing; $("edit").hidden = comparing;
+  for (const [id, name] of [["toList","list"],["toCompare","compare"],["toRatio","ratio"]]) $(id).setAttribute("aria-pressed", mode === name);
+  if (comparing) {
+    board.replaceChildren();
+    choices(SPANS, span, id => { span = id; store("span", id); });
+    const custom = span === "from";
+    if (custom && !from) from = localText(Math.floor(Date.now() / 86400000) * 86400 - 7 * 86400);
+    $("since").hidden = !custom; $("from").value = from; $("from").max = localText(Date.now() / 1000);
+    const [day, time] = from.split("T"), point = custom ? day.replaceAll("-", "/") + " " + time : SPANS.find(x => x[0] === span)[1] + "前";
+    $("note").textContent = point + "を0%にそろえ、そこからの変化率を表示しています。" + (mode === "ratio" ? "比率は日足以上で表示します。" : "") + "銘柄は下の欄で変えられます。";
+    drawSets();
+    return;
+  }
+  $("sets").replaceChildren();
   const now = RANGES.find(x => x[0] === range);
   document.getElementById("hint").textContent = "直近" + now[3] + "の" + now[1] + "。増減の数字は、前日比ではなく約" + now[3] + "前との比較です。";
-  bar.replaceChildren(...RANGES.map(([id, label]) => {
-    const b = el("button", label);
-    b.setAttribute("aria-pressed", id === range);
-    b.onclick = () => { range = id; try { localStorage.setItem("range", id); } catch {} draw(); };
-    return b;
-  }));
+  choices(RANGES, range, id => { range = id; store("range", id); });
   board.replaceChildren(...layout.flatMap(({name, items}) => {
     const list = items.filter(i => !i.off).map(i => i.x);
     if (!list.length) return [];
