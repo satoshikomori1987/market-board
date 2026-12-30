@@ -23,26 +23,54 @@ h2{font-size:16px;margin:18px 0 8px}
 .card small{font-weight:400;color:var(--sub);margin-inline-start:6px;font-size:13px}
 iframe{display:block;width:100%;height:230px;border:0}
 @media(min-width:900px){.grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}}
+[hidden]{display:none!important}
+#editor{max-width:560px}
+#editor h2{margin:0;font-size:16px}
+#editor p{margin:10px 0;font-size:14px;color:var(--sub)}
+.row{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.row>:first-child{flex:1;line-height:1.3}
+.head{margin-top:20px;border-bottom:2px solid var(--line)}
+.off>:first-child{color:var(--sub);text-decoration:line-through}
+button:disabled{opacity:.3}
+button.main{background:var(--on);border-color:var(--on);color:#fff}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.acts button,#ask button{padding:0 14px}
+#editor label{display:block;margin-top:18px;font-weight:600;font-size:14px}
+#editor input{width:100%;height:44px;margin-top:6px;padding:0 10px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#ask{border:2px solid var(--on);border-radius:10px;padding:12px;margin-top:12px}
+#msg{min-height:1.5em}
 footer{color:var(--sub);font-size:13px;margin-top:24px}
 </style>
 </head>
 <body>
-<header><h1>マーケット1画面</h1><div id="range" role="group" aria-label="表示の切り替え"></div></header>
-<main><p id="hint"></p><div id="board"></div>
+<header><h1>マーケット1画面</h1><div id="range" role="group" aria-label="表示の切り替え"></div><button id="edit" type="button">並べ替え</button></header>
+<main>
+<div id="ask" hidden>このURLの並び順を、この端末で使いますか？今の並び順は置き換わります。<div class="acts"><button class="main" id="askYes" type="button">使う</button><button id="askNo" type="button">使わない</button></div></div>
+<section id="editor" hidden>
+<p>「☆」を押すと「注目」に移り、違うグループの銘柄も隣に並べられます。「↑」「↓」で順番を変え、「表示中」を押すと非表示になります。最後に「完了」を押してください。</p>
+<div class="acts"><button class="main" id="done" type="button">完了</button><button id="cancel" type="button">やめる</button><button id="reset" type="button">最初の状態に戻す</button></div>
+<div id="rows"></div>
+<label for="code">他の端末で使うための設定URL</label><input id="code" readonly>
+<div class="acts"><button id="copy" type="button">コピー</button></div>
+<label for="paste">他の端末でコピーしたURLを貼り付け</label><input id="paste" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="acts"><button id="load" type="button">読み込む</button></div>
+<p id="msg" role="status"></p>
+</section>
+<div id="view"><p id="hint"></p><div id="board"></div></div>
 <footer>銘柄名を押すとTradingViewの詳しいチャートが開きます。株価指数、金、銀、WTI、ドルインデックスは主にCFD業者の価格で、IG証券の価格とは少し異なります。TOPIXは先物の遅延価格です。発注前にIG証券の価格を確認してください。チャート提供：<a href="https://jp.tradingview.com/" style="color:inherit">TradingView</a></footer></main>
 <script>
 {
-// 銘柄を足す・消す・並べ替えるときは、この一覧だけを直します。[表示名, TradingViewの銘柄コード, 補足]
+// 銘柄を足すときは、この一覧に1つ加えます。[表示名, TradingViewの銘柄コード, 補足]
+// 端末に保存した並び順には、足した銘柄がそのグループの最後に自動で加わります。
 const GROUPS = [
-  ["株価指数", [
+  ["株価指数", "idx", [
     ["日経225","FOREXCOM:JP225"],["TOPIX","OSE:TOPIX1!","先物・遅延"],["NYダウ","FOREXCOM:DJI"],
     ["NASDAQ100","FOREXCOM:NAS100"],["S&P500","FOREXCOM:SPXUSD"],["DAX","FOREXCOM:GER40"],["IBEX35","FOREXCOM:ESP35"]]],
-  ["商品・ドル", [
+  ["商品・ドル", "cmd", [
     ["ゴールド","OANDA:XAUUSD"],["シルバー","OANDA:XAGUSD"],["WTI原油","TVC:USOIL"],["ドルインデックス","CAPITALCOM:DXY"]]],
-  ["対円", [
+  ["対円", "jpy", [
     ["ドル円","OANDA:USDJPY"],["ユーロ円","OANDA:EURJPY"],["ポンド円","OANDA:GBPJPY"],["豪ドル円","OANDA:AUDJPY"],
     ["カナダ円","OANDA:CADJPY"],["スイス円","OANDA:CHFJPY"],["メキシコペソ円","FX_IDC:MXNJPY"],["ランド円","OANDA:ZARJPY"]]],
-  ["その他の通貨", [
+  ["その他の通貨", "fx", [
     ["ユーロドル","OANDA:EURUSD"],["ポンドドル","OANDA:GBPUSD"],["ユーロポンド","OANDA:EURGBP"],["ユーロノルウェークローネ","OANDA:EURNOK"]]]
 ];
 // [記憶用の名前, ボタン名, 表示期間|足の種類, 期間の説明]
@@ -58,6 +86,110 @@ const src = symbol => {
   const config = {symbols:[[symbol + "|" + span.split("|")[0].toUpperCase()]], dateRanges:[span], width:"100%", height:"100%", autosize:true, colorTheme:theme, chartOnly:false, hideDateRanges:true, hideMarketStatus:true, hideSymbolLogo:true, scalePosition:"right", scaleMode:"Normal", fontSize:"10", noTimeScale:false, valuesTracking:"1", changeMode:"price-and-percent", chartType:"candlesticks", headerFontSize:"small", upColor:"#089981", downColor:"#f23645", borderUpColor:"#089981", borderDownColor:"#f23645", wickUpColor:"#089981", wickDownColor:"#f23645"};
   return "https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=ja#" + encodeURIComponent(JSON.stringify(config));
 };
+// 並び順は「idx:JP225.-DJI~fx:EURUSD」の形で保存します。「-」は非表示です。
+const key = symbol => symbol.split(":")[1];
+// 「注目」(fav)には、☆を押した銘柄が元のグループから移ります。
+const fresh = () => [{name:"注目", id:"fav", items:[]}, ...GROUPS.map(([name, id, list]) => ({name, id, items:list.map(x => ({x, home:id, key:key(x[1]), off:false}))}))];
+const encode = layout => layout.map(g => g.id + ":" + g.items.map(i => (i.off ? "-" : "") + i.key).join(".")).join("~");
+function decode(code) {
+  const base = fresh(), all = base.flatMap(g => g.items), order = [], used = new Set();
+  const parts = String(code).split("~").map(p => p.split(":")).filter(([id], i, list) => base.some(g => g.id === id) && list.findIndex(x => x[0] === id) === i);
+  if (!parts.length) return null;
+  const picked = new Map(base.map(g => [g.id, []]));
+  // 「注目」を先に読み、同じ銘柄が二重に出ないようにします。
+  for (const [id, rest = ""] of [...parts].sort((x, y) => (y[0] === "fav") - (x[0] === "fav"))) {
+    for (const token of rest.split(".")) {
+      const item = all.find(i => i.key === token.replace(/^-/, "") && (id === "fav" || i.home === id));
+      if (item && !used.has(item)) { used.add(item); item.off = token[0] === "-"; picked.get(id).push(item); }
+    }
+  }
+  for (const g of base) g.items = [...picked.get(g.id), ...g.items.filter(i => !used.has(i))];
+  for (const [id] of parts) order.push(base.find(g => g.id === id));
+  const rest = base.filter(g => !order.includes(g));
+  return [...rest.filter(g => g.id === "fav"), ...order, ...rest.filter(g => g.id !== "fav")];
+}
+const fromUrl = text => {
+  const m = String(text).match(/#set=([^\s&]+)/);
+  try { return m && decode(decodeURIComponent(m[1])); } catch { return null; }
+};
+let layout = fresh();
+try { layout = decode(localStorage.getItem("layout") || "") || layout; } catch {}
+const $ = id => document.getElementById(id);
+function keep(next) {
+  layout = next;
+  try { localStorage.setItem("layout", encode(layout)); return true; } catch { return false; }
+}
+let draft = null;
+const move = (list, i, step) => { const [x] = list.splice(i, 1); list.splice(i + step, 0, x); };
+function rows() {
+  const out = [];
+  const arrows = (list, i, label, id) => [["↑", -1, "上"], ["↓", 1, "下"]].map(([t, step, word]) => {
+    const b = el("button", t);
+    b.type = "button"; b.dataset.f = id + step; b.setAttribute("aria-label", label + "を" + word + "へ");
+    b.disabled = !list[i + step];
+    b.onclick = () => {
+      move(list, i, step); rows();
+      const same = $("rows").querySelector(`[data-f="${id + step}"]`);
+      (same.disabled ? $("rows").querySelector(`[data-f="${id + -step}"]`) : same).focus({preventScroll:true});
+    };
+    return b;
+  });
+  draft.forEach((g, gi) => {
+    const head = el("div"); head.className = "row head";
+    head.append(el("h2", g.name), ...arrows(draft, gi, g.name, "g-" + g.id)); out.push(head);
+    if (!g.items.length) out.push(el("p", g.id === "fav" ? "☆を押した銘柄がここに入り、隣同士に並びます。" : "すべて「注目」に入っています。"));
+    g.items.forEach((item, i) => {
+      const fav = g.id === "fav", star = el("button", fav ? "★" : "☆");
+      star.type = "button"; star.setAttribute("aria-pressed", fav); star.setAttribute("aria-label", item.x[0] + (fav ? "を注目から外す" : "を注目に入れる"));
+      star.onclick = () => {
+        const before = document.documentElement.scrollHeight;
+        g.items.splice(i, 1);
+        draft.find(d => d.id === (fav ? item.home : "fav")).items.push(item);
+        rows();
+        if (!fav) scrollBy(0, document.documentElement.scrollHeight - before);
+        $("msg").textContent = item.x[0] + (fav ? "を元のグループに戻しました。" : "を「注目」に入れました。");
+      };
+      const row = el("div"), b = el("button", item.off ? "非表示" : "表示中");
+      row.className = "row" + (item.off ? " off" : "");
+      b.type = "button"; b.dataset.f = "v-" + item.key; b.setAttribute("aria-label", item.x[0] + "：" + b.textContent);
+      b.onclick = () => { item.off = !item.off; rows(); $("rows").querySelector(`[data-f="v-${item.key}"]`).focus({preventScroll:true}); };
+      row.append(el("span", item.x[0]), star, b, ...arrows(g.items, i, item.x[0], "i-" + item.key)); out.push(row);
+    });
+  });
+  $("rows").replaceChildren(...out);
+  $("code").value = location.href.split("#")[0] + "#set=" + encodeURIComponent(encode(draft));
+}
+function edit(on) {
+  $("editor").hidden = !on; $("view").hidden = on; bar.hidden = on; $("edit").hidden = on;
+  $("msg").textContent = ""; $("paste").value = "";
+  if (on) { draft = decode(encode(layout)); rows(); } else { draft = null; draw(); }
+  scrollTo(0, 0);
+}
+$("edit").onclick = () => { $("ask").hidden = true; edit(true); };
+$("cancel").onclick = () => edit(false);
+$("reset").onclick = () => { draft = fresh(); rows(); $("msg").textContent = "最初の状態にしました。「完了」を押すと保存されます。"; };
+$("done").onclick = () => {
+  const saved = keep(draft); edit(false);
+  if (!saved) $("hint").textContent = "この端末には保存できませんでした。ページを閉じると元の並びに戻ります。";
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("code").value); $("msg").textContent = "コピーしました。"; }
+  catch { $("code").focus(); $("code").select(); $("msg").textContent = "自動でコピーできませんでした。選択されたURLを長押しでコピーしてください。"; }
+};
+$("load").onclick = () => {
+  const next = fromUrl($("paste").value);
+  if (next) { draft = next; rows(); $("msg").textContent = "読み込みました。「完了」を押すと保存されます。"; }
+  else $("msg").textContent = "設定URLとして読み取れませんでした。URL全体を貼り付けてください。";
+};
+function offer() {
+  const next = fromUrl(location.hash);
+  if (!next) return;
+  const close = () => { $("ask").hidden = true; history.replaceState(null, "", location.pathname + location.search); };
+  $("askYes").onclick = () => { keep(next); close(); edit(false); };
+  $("askNo").onclick = close;
+  $("ask").hidden = false; scrollTo(0, 0);
+}
+addEventListener("hashchange", offer);
 function draw() {
   const now = RANGES.find(x => x[0] === range);
   document.getElementById("hint").textContent = "直近" + now[3] + "の" + now[1] + "。増減の数字は、前日比ではなく約" + now[3] + "前との比較です。";
@@ -67,7 +199,9 @@ function draw() {
     b.onclick = () => { range = id; try { localStorage.setItem("range", id); } catch {} draw(); };
     return b;
   }));
-  board.replaceChildren(...GROUPS.flatMap(([name, list]) => {
+  board.replaceChildren(...layout.flatMap(({name, items}) => {
+    const list = items.filter(i => !i.off).map(i => i.x);
+    if (!list.length) return [];
     const grid = el("div"); grid.className = "grid";
     for (const [label, symbol, note] of list) {
       const card = el("div"), a = el("a", label), f = el("iframe");
@@ -81,8 +215,9 @@ function draw() {
     return [el("h2", name), grid];
   }));
 }
-dark.addEventListener("change", draw);
+dark.addEventListener("change", () => { if (!draft) draw(); });
 draw();
+offer();
 }
 </script>
 </body>
