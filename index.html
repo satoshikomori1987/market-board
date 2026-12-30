@@ -56,11 +56,11 @@ const src = symbol => {
   const theme = dark.matches ? "dark" : "light", base = {symbol, width:"100%", height:"100%", autosize:true};
   const [kind, config] = range !== "1D"
     ? ["advanced-chart", {...base, interval:range, timezone:"Asia/Tokyo", theme, style:"1", hide_top_toolbar:true, hide_side_toolbar:true, hide_volume:true, hide_legend:true, allow_symbol_change:false, save_image:false}]
-    : ["symbol-overview", {symbols:[[symbol + "|1W"]], dateRanges:["1w|15"], width:"100%", height:"100%", autosize:true, colorTheme:theme, chartOnly:false, hideDateRanges:true, hideMarketStatus:true, hideSymbolLogo:true, scalePosition:"right", scaleMode:"Normal", fontSize:"10", noTimeScale:false, valuesTracking:"1", changeMode:"price-and-percent", chartType:"area", headerFontSize:"small", lineWidth:2}];
+    : ["symbol-overview", {symbols:[[symbol + "|1W"]], dateRanges:["1w|240"], width:"100%", height:"100%", autosize:true, colorTheme:theme, chartOnly:false, hideDateRanges:true, hideMarketStatus:true, hideSymbolLogo:true, scalePosition:"right", scaleMode:"Normal", fontSize:"10", noTimeScale:false, valuesTracking:"1", changeMode:"price-and-percent", chartType:"candlesticks", upColor:"#089981", downColor:"#f23645", borderUpColor:"#089981", borderDownColor:"#f23645", wickUpColor:"#089981", wickDownColor:"#f23645", headerFontSize:"small"}];
   return "https://www.tradingview-widget.com/embed-widget/" + kind + "/?locale=ja#" + encodeURIComponent(JSON.stringify(config));
 };
 function draw() {
-  document.getElementById("hint").textContent = range === "1D" ? "直近1週間の動き。増減の数字は1週間前との比較です。" : "ローソク足。右が価格、下が日時の目盛りです。";
+  document.getElementById("hint").textContent = range === "1D" ? "直近1週間の4時間足。増減の数字は約1週間前との比較です。" : "ローソク足。右が価格、下が日時の目盛りです。";
   board.className = range !== "1D" ? "candle" : "";
   bar.replaceChildren(...RANGES.map(([id, label]) => {
     const b = el("button", label);
