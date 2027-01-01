@@ -74,7 +74,7 @@ footer{color:var(--sub);font-size:13px;margin-top:24px}
 </section>
 <div id="view"><p id="hint"></p><div id="board"></div></div>
 <div id="compare" hidden><div id="since" hidden><label for="from">開始日時（日本時間）</label><div><input id="from" type="datetime-local"><button class="main" id="apply" type="button">表示</button></div></div><p id="note" role="status"></p><div id="sets" class="grid"></div><div class="acts"><button id="add" type="button">＋ 比較を追加</button></div></div>
-<footer>銘柄名を押すとTradingViewの詳しいチャートが開きます。株価指数、金、銀、WTI、ドルインデックスは主にCFD業者の価格で、IG証券の価格とは少し異なります。TOPIXは先物の遅延価格です。発注前にIG証券の価格を確認してください。チャート提供：<a href="https://jp.tradingview.com/" style="color:inherit">TradingView</a></footer></main>
+<footer>銘柄名を押すとTradingViewの詳しいチャートが開きます。株価指数、金、銀、WTI、ドルインデックスは主にCFD業者の価格で、IG証券の価格とは少し異なります。TOPIXは先物の遅延価格、米国株も遅延価格です。発注前にIG証券の価格を確認してください。チャート提供：<a href="https://jp.tradingview.com/" style="color:inherit">TradingView</a></footer></main>
 <script>
 {
 // 銘柄を足すときは、この一覧に1つ加えます。[表示名, TradingViewの銘柄コード, 補足]
@@ -89,7 +89,9 @@ const GROUPS = [
     ["ドル円","OANDA:USDJPY"],["ユーロ円","OANDA:EURJPY"],["ポンド円","OANDA:GBPJPY"],["豪ドル円","OANDA:AUDJPY"],
     ["カナダ円","OANDA:CADJPY"],["スイス円","OANDA:CHFJPY"],["メキシコペソ円","FX_IDC:MXNJPY"],["ランド円","OANDA:ZARJPY"]]],
   ["その他の通貨", "fx", [
-    ["ユーロドル","OANDA:EURUSD"],["ポンドドル","OANDA:GBPUSD"],["ユーロポンド","OANDA:EURGBP"],["ユーロノルウェークローネ","OANDA:EURNOK"]]]
+    ["ユーロドル","OANDA:EURUSD"],["ポンドドル","OANDA:GBPUSD"],["ユーロポンド","OANDA:EURGBP"],["ユーロノルウェークローネ","OANDA:EURNOK"]]],
+  ["米国株", "us", [
+    ["アンソロピック","NASDAQ:ANT","遅延"]]]
 ];
 // [記憶用の名前, ボタン名, 表示期間|足の種類, 期間の説明]
 const RANGES = [["60","1時間足","5d|60","5日"],["240","4時間足","1w|240","1週間"],["D","日足","1m|1D","1か月"],["W","週足","6m|1W","6か月"],["M","月足","36m|1M","3年"]];
